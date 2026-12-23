@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f2ea" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233a4db8'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-style='italic' font-weight='700' font-size='20' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E" />
+    <title>7-Day Prompt Engineering Mastery Course</title>
+    
+    <link rel="stylesheet" crossorigin href="./assets/index-708rXC9M.css">
+  </head>
+  <body>
+    <div id="root"></div>
+<div id="gate" hidden>
+  <form id="gate-form" autocomplete="on">
+    <div class="g-mark">P</div>
+    <h1>Prompt Engineering Mastery</h1>
+    <p class="g-sub">This course is private. Enter the password to continue.</p>
+    <input type="text" name="username" value="course" autocomplete="username" hidden />
+    <label for="gate-pw">Password</label>
+    <input id="gate-pw" type="password" autocomplete="current-password" required autofocus />
+    <label class="g-check"><input id="gate-remember" type="checkbox" /> Remember me on this device</label>
+    <button id="gate-btn" type="submit">Unlock</button>
+    <p id="gate-msg" role="alert"></p>
+  </form>
+</div>
+<style>
+  #gate { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
+    background: var(--paper, #f6f2ea); color: var(--ink, #221e18);
+    font-family: "Figtree Variable", system-ui, sans-serif; }
+  #gate[hidden] { display: none; }
+  #gate form { width: 100%; max-width: 380px; background: var(--surface, #fffdf8);
+    border: 1px solid var(--line, #e4dccd); border-radius: 16px; padding: 32px;
+    box-shadow: 0 4px 16px -6px rgb(60 45 20 / .12); }
+  #gate .g-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--accent, #3a4db8);
+    color: #fff; display: grid; place-items: center; font: italic 600 22px "Fraunces Variable", Georgia, serif; }
+  #gate h1 { font: 600 1.5rem/1.2 "Fraunces Variable", Georgia, serif; margin: 18px 0 6px; }
+  #gate .g-sub { color: var(--ink-2, #4f473c); font-size: .95rem; margin: 0 0 22px; line-height: 1.5; }
+  #gate label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 6px; }
+  #gate input[type=password] { width: 100%; box-sizing: border-box; padding: 11px 13px; font: inherit;
+    border: 1px solid var(--line-strong, #cfc4b0); border-radius: 10px; background: var(--code-bg, #f3eee4);
+    color: inherit; }
+  #gate input[type=password]:focus { outline: 2px solid var(--accent, #3a4db8); outline-offset: 1px; }
+  #gate .g-check { display: flex; gap: 8px; align-items: center; font-weight: 400; color: var(--ink-2, #4f473c);
+    margin: 14px 0 20px; cursor: pointer; }
+  #gate button { width: 100%; padding: 12px; border: 0; border-radius: 10px; font: 600 1rem inherit;
+    font-family: inherit; background: var(--accent, #3a4db8); color: #fff; cursor: pointer; }
+  #gate button:disabled { opacity: .6; cursor: wait; }
+  #gate #gate-msg { min-height: 1.4em; margin: 12px 0 0; font-size: .9rem; color: var(--negative, #b0412f); }
+</style>
+<script type="module">
+  const KEY_NAME = 'pe-course-key';
+  const gate = document.getElementById('gate');
+  const form = document.getElementById('gate-form');
+  const pw = document.getElementById('gate-pw');
+  const remember = document.getElementById('gate-remember');
+  const btn = document.getElementById('gate-btn');
+  const msg = document.getElementById('gate-msg');
+
+  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (u8) => btoa(String.fromCharCode(...u8));
+  const payloadPromise = fetch('./assets/app.enc', { cache: 'no-cache' }).then((r) => r.json());
+
+  async function decryptWith(key) {
+    const p = await payloadPromise;
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(p.iv) }, key, fromB64(p.data));
+    return new Blob([plain], { type: 'text/javascript' });
+  }
+
+  async function deriveKey(password) {
+    const p = await payloadPromise;
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: fromB64(p.salt), iterations: p.iterations },
+      base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']
+    );
+  }
+
+  function start(blob) {
+    gate.remove();
+    const s = document.createElement('script');
+    s.type = 'module';
+    s.src = URL.createObjectURL(blob);
+    document.body.appendChild(s);
+  }
+
+  async function tryStored() {
+    const saved = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME);
+    if (!saved) return false;
+    try {
+      const key = await crypto.subtle.importKey('raw', fromB64(saved), 'AES-GCM', false, ['decrypt']);
+      start(await decryptWith(key));
+      return true;
+    } catch {
+      sessionStorage.removeItem(KEY_NAME);
+      localStorage.removeItem(KEY_NAME);
+      return false;
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    btn.textContent = 'Unlocking…';
+    msg.textContent = '';
+    try {
+      const key = await deriveKey(pw.value);
+      const blob = await decryptWith(key);
+      const raw = toB64(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
+      (remember.checked ? localStorage : sessionStorage).setItem(KEY_NAME, raw);
+      start(blob);
+    } catch {
+      msg.textContent = 'Incorrect password. Please try again.';
+      btn.disabled = false;
+      btn.textContent = 'Unlock';
+      pw.select();
+    }
+  });
+
+  // Expose a way to lock the course again (used by the app's "Lock" button).
+  window.lockCourse = () => {
+    sessionStorage.removeItem(KEY_NAME);
+    localStorage.removeItem(KEY_NAME);
+    location.reload();
+  };
+
+  if (!(await tryStored())) {
+    gate.hidden = false;
+    pw.focus();
+  }
+</script>
+
+  </body>
+</html>
